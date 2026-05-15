@@ -160,6 +160,7 @@ function writeSaves(s){localStorage.setItem(LS_KEY,JSON.stringify(s));}
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────
 export default function BeadDesigner(){
+  const [darkMode,setDarkMode]=useState(false);
   const [cols,setCols]=useState(24);
   const [rows,setRows]=useState(18);
   const [grid,setGrid]=useState(()=>Array(18).fill(null).map(()=>Array(24).fill(null)));
@@ -234,6 +235,8 @@ export default function BeadDesigner(){
     canvas.height=canvasH(rows);
     ctx.clearRect(0,0,canvas.width,canvas.height);
 
+    const emptyFill=darkMode?"#2a2a38":"#eeece6";
+    const emptyStroke=darkMode?"#444":"#c8c4bc";
     for(let r=0;r<rows;r++){
       for(let c=0;c<cols;c++){
         const {x,y}=getXY(c,r);
@@ -242,7 +245,7 @@ export default function BeadDesigner(){
 
         ctx.beginPath();
         beadPath(ctx,shape,x,y,bw,bh);
-        ctx.fillStyle=filled?color.hex:"#eeece6";
+        ctx.fillStyle=filled?color.hex:emptyFill;
         ctx.fill();
 
         if(filled){
@@ -253,13 +256,13 @@ export default function BeadDesigner(){
           ctx.strokeStyle="rgba(0,0,0,0.22)";
           ctx.lineWidth=0.8;
         } else {
-          ctx.strokeStyle="#c8c4bc";
+          ctx.strokeStyle=emptyStroke;
           ctx.lineWidth=0.5;
         }
         ctx.beginPath(); beadPath(ctx,shape,x,y,bw,bh); ctx.stroke();
       }
     }
-  },[grid,rows,cols,geom]);
+  },[grid,rows,cols,geom,darkMode]);
 
   useEffect(()=>{ drawCanvas(); },[drawCanvas]);
 
@@ -317,6 +320,16 @@ export default function BeadDesigner(){
       stack.push([r+1,c],[r-1,c],[r,c+1],[r,c-1]);
     }
   }
+
+  const onDblClick=e=>{
+    const cell=coordsToCell(e.clientX,e.clientY); if(!cell)return;
+    const ng=grid.map(r=>[...r]);
+    ng[cell.r][cell.c]=null;
+    if(mirrorH) ng[cell.r][cols-1-cell.c]=null;
+    if(mirrorV) ng[rows-1-cell.r][cell.c]=null;
+    if(mirrorH&&mirrorV) ng[rows-1-cell.r][cols-1-cell.c]=null;
+    setGrid(ng); pushHistory(ng);
+  };
 
   const onMouseDown=e=>{
     if(e.button===1||(e.button===0&&e.altKey)){ setPanStart({x:e.clientX,y:e.clientY}); setPanOrigin({...pan}); return; }
@@ -493,9 +506,11 @@ export default function BeadDesigner(){
   };
 
   // ── Styles ────────────────────────────────────────────────────────────────
-  const C={bg:"#f7f4ef",dark:"#2c2c28",gold:"#d4b896",accent:"#c4956a",border:"#d4cfc0",panelBg:"#f0ece4",white:"#ffffff"};
+  const C=darkMode
+    ?{bg:"#1a1a1e",dark:"#0f0f12",gold:"#d4b896",accent:"#c4956a",border:"#3a3830",panelBg:"#22222a",white:"#2a2a34",text:"#e0ddd5",textMuted:"#888",textDim:"#555",canvasBg:"#111116",overlayBg:"rgba(0,0,0,0.7)"}
+    :{bg:"#f7f4ef",dark:"#2c2c28",gold:"#d4b896",accent:"#c4956a",border:"#d4cfc0",panelBg:"#f0ece4",white:"#ffffff",text:"#2c2c28",textMuted:"#888",textDim:"#aaa",canvasBg:"#e8e4da",overlayBg:"rgba(0,0,0,0.45)"};
   const s={
-    app:{fontFamily:"'Georgia',serif",display:"flex",flexDirection:"column",height:"100vh",minHeight:600,background:C.bg,overflow:"hidden"},
+    app:{fontFamily:"'Georgia',serif",display:"flex",flexDirection:"column",height:"100vh",minHeight:600,background:C.bg,overflow:"hidden",color:C.text},
     header:{display:"flex",alignItems:"center",gap:9,padding:"7px 14px",background:C.dark,color:"#000",borderBottom:"1px solid #444",flexShrink:0,flexWrap:"wrap"},
     title:{fontSize:15,fontWeight:700,letterSpacing:"0.04em",color:C.gold,marginRight:4},
     projInput:{background:"transparent",border:"none",borderBottom:"1px solid #666",color:"#f0ece0",fontSize:12,padding:"2px 4px",outline:"none",width:120},
@@ -506,25 +521,25 @@ export default function BeadDesigner(){
     toolBtn:a=>({width:36,height:36,borderRadius:7,border:`1px solid ${a?C.gold:"#4a4a44"}`,background:a?"rgba(212,184,150,0.14)":"transparent",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1}),
     toolIcon:{fontSize:15,lineHeight:1},toolLabel:{fontSize:7,color:"#777"},
     div:{height:1,width:28,background:"#3e3e3a",margin:"4px 0"},
-    canvas:{flex:1,overflow:"hidden",position:"relative",background:"#e8e4da"},
+    canvas:{flex:1,overflow:"hidden",position:"relative",background:C.canvasBg},
     right:{width:254,background:C.panelBg,borderLeft:`1px solid ${C.border}`,display:"flex",flexDirection:"column",overflow:"hidden",flexShrink:0},
     tabs:{display:"flex",borderBottom:`1px solid ${C.border}`,flexShrink:0},
-    tab:a=>({flex:1,padding:"7px 2px",fontSize:9,textAlign:"center",cursor:"pointer",background:a?C.bg:"transparent",color:a?C.dark:"#888",borderBottom:a?`2px solid ${C.accent}`:"none",letterSpacing:"0.05em",textTransform:"uppercase",fontFamily:"inherit"}),
+    tab:a=>({flex:1,padding:"7px 2px",fontSize:9,textAlign:"center",cursor:"pointer",background:a?C.bg:"transparent",color:a?C.text:C.textMuted,borderBottom:a?`2px solid ${C.accent}`:"none",letterSpacing:"0.05em",textTransform:"uppercase",fontFamily:"inherit"}),
     tc:{flex:1,overflowY:"auto",padding:9},
     swatch:(hex,active)=>({width:20,height:20,borderRadius:"50%",border:`2px solid ${active?C.accent:"transparent"}`,background:hex==="transparent"?"repeating-conic-gradient(#ccc 0% 25%,#fff 0% 50%) 0 0/6px 6px":hex,cursor:"pointer",flexShrink:0}),
     sec:{marginBottom:11},
-    secT:{fontSize:9,textTransform:"uppercase",letterSpacing:"0.08em",color:"#999",marginBottom:5,fontWeight:700},
-    inp:{width:"100%",fontSize:11,padding:"4px 6px",border:`1px solid ${C.border}`,borderRadius:4,background:C.white,color:"#000",boxSizing:"border-box",fontFamily:"inherit"},
+    secT:{fontSize:9,textTransform:"uppercase",letterSpacing:"0.08em",color:C.textMuted,marginBottom:5,fontWeight:700},
+    inp:{width:"100%",fontSize:11,padding:"4px 6px",border:`1px solid ${C.border}`,borderRadius:4,background:C.white,color:C.text,boxSizing:"border-box",fontFamily:"inherit"},
     row:{display:"flex",gap:6,alignItems:"center",marginBottom:5},
-    btn:{padding:"4px 8px",borderRadius:4,border:`1px solid ${C.border}`,background:C.white,fontSize:10,cursor:"pointer",fontFamily:"inherit",color:"#444"},
-    btnA:{padding:"4px 10px",borderRadius:4,border:"none",background:C.accent,color:C.white,fontSize:10,cursor:"pointer",fontFamily:"inherit"},
-    btnDanger:{padding:"4px 10px",borderRadius:4,border:"none",background:"#c0392b",color:C.white,fontSize:10,cursor:"pointer",fontFamily:"inherit"},
+    btn:{padding:"4px 8px",borderRadius:4,border:`1px solid ${C.border}`,background:C.white,fontSize:10,cursor:"pointer",fontFamily:"inherit",color:C.text},
+    btnA:{padding:"4px 10px",borderRadius:4,border:"none",background:C.accent,color:"#fff",fontSize:10,cursor:"pointer",fontFamily:"inherit"},
+    btnDanger:{padding:"4px 10px",borderRadius:4,border:"none",background:"#c0392b",color:"#fff",fontSize:10,cursor:"pointer",fontFamily:"inherit"},
     cRow:{display:"flex",alignItems:"center",gap:5,padding:"3px 2px",cursor:"pointer",borderRadius:3},
-    rRow:{display:"flex",alignItems:"center",gap:5,padding:"3px 0",borderBottom:"1px solid #ede8df"},
+    rRow:{display:"flex",alignItems:"center",gap:5,padding:"3px 0",borderBottom:`1px solid ${C.border}`},
     status:{padding:"3px 14px",background:C.dark,color:"#777",fontSize:9,display:"flex",gap:14,flexShrink:0},
-    overlay:{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:999},
-    modal:{background:C.white,borderRadius:10,padding:20,width:350,maxWidth:"94vw"},
-    modalT:{fontSize:14,fontWeight:700,color:C.dark,marginBottom:13},
+    overlay:{position:"fixed",inset:0,background:C.overlayBg,display:"flex",alignItems:"center",justifyContent:"center",zIndex:999},
+    modal:{background:C.white,borderRadius:10,padding:20,width:350,maxWidth:"94vw",color:C.text,border:`1px solid ${C.border}`},
+    modalT:{fontSize:14,fontWeight:700,color:C.text,marginBottom:13},
   };
 
   const renameColor=(id,newName)=>{
@@ -563,6 +578,9 @@ export default function BeadDesigner(){
           <button style={s.iconBtn(false)} onClick={()=>{setSaveName(projectName);setShowSaveModal(true);}}>💾 Save</button>
           <button style={s.iconBtn(false)} onClick={()=>setShowLoadModal(true)}>📂 Load</button>
           <button style={{...s.iconBtn(false),color:C.gold,border:`1px solid ${C.gold}`}} onClick={exportPNG}>Export PNG</button>
+          <button style={{...s.iconBtn(false),color:C.gold,border:`1px solid ${C.gold}`}} onClick={exportJSON} title="Export JSON">📄 JSON</button>
+          <span style={{width:1,height:18,background:"#555",margin:"0 1px"}}/>
+          <button style={{...s.iconBtn(darkMode),fontSize:14}} onClick={()=>setDarkMode(v=>!v)} title={darkMode?"Switch to Light Mode":"Switch to Dark Mode"}>{darkMode?"☀️":"🌙"}</button>
         </div>
       </div>
 
@@ -589,6 +607,7 @@ export default function BeadDesigner(){
         <div style={s.canvas}
           onMouseDown={onMouseDown} onMouseMove={onMouseMove}
           onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
+          onDoubleClick={onDblClick}
           onWheel={e=>{e.preventDefault();setZoom(z=>Math.max(0.5,Math.min(4,z-e.deltaY*0.001)));}}
         >
           <div style={{position:"absolute",inset:0,overflow:"hidden"}}>
@@ -619,8 +638,8 @@ export default function BeadDesigner(){
                 <div style={{display:"flex",alignItems:"center",gap:8}}>
                   <div style={{...s.swatch(activeColor.hex,true),width:30,height:30,borderRadius:6}}/>
                   <div style={{flex:1}}>
-                    <div style={{fontSize:11,fontWeight:700,color:"#333"}}>{displayName(activeColor)}</div>
-                    <div style={{fontSize:9,color:"#999"}}>{activeColor.code} · {activeColor.finish}</div>
+                    <div style={{fontSize:11,fontWeight:700,color:C.text}}>{displayName(activeColor)}</div>
+                    <div style={{fontSize:9,color:C.textMuted}}>{activeColor.code} · {activeColor.finish}</div>
                   </div>
                   <button title="Rename this color" style={{border:"none",background:"none",cursor:"pointer",fontSize:12,color:"#aaa",padding:"2px 4px"}}
                     onClick={()=>{setEditingColorId(activeColor.id);setEditingName(displayName(activeColor));}}>✎</button>
@@ -652,7 +671,7 @@ export default function BeadDesigner(){
                       {editingColorId===c.id?(
                         <input
                           autoFocus
-                          style={{fontSize:10,width:"100%",border:"1px solid #c4956a",borderRadius:3,padding:"1px 4px",outline:"none",fontFamily:"inherit"}}
+                          style={{fontSize:10,width:"100%",border:"1px solid #c4956a",borderRadius:3,padding:"1px 4px",outline:"none",fontFamily:"inherit",background:C.white,color:C.text}}
                           value={editingName}
                           onChange={e=>setEditingName(e.target.value)}
                           onBlur={()=>{renameColor(c.id,editingName.trim()||displayName(c));setEditingColorId(null);}}
@@ -663,11 +682,11 @@ export default function BeadDesigner(){
                           onClick={e=>e.stopPropagation()}
                         />
                       ):(
-                        <div style={{fontSize:10,color:"#333",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{displayName(c)}</div>
+                        <div style={{fontSize:10,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{displayName(c)}</div>
                       )}
-                      <div style={{fontSize:8,color:"#aaa"}}>{c.finish} · {c.type}</div>
+                      <div style={{fontSize:8,color:C.textMuted}}>{c.finish} · {c.type}</div>
                     </div>
-                    <div style={{fontSize:9,color:"#aaa",flexShrink:0}}>{c.code}</div>
+                    <div style={{fontSize:9,color:C.textMuted,flexShrink:0}}>{c.code}</div>
                     <button title="Rename" style={{border:"none",background:"none",cursor:"pointer",fontSize:11,color:"#ccc",padding:"0 1px",flexShrink:0}}
                       onClick={e=>{e.stopPropagation();setEditingColorId(c.id);setEditingName(displayName(c));}}>✎</button>
                     <button style={{border:"none",background:"none",cursor:"pointer",fontSize:11,color:favorites.has(c.id)?"#e67e22":"#ccc",padding:"0 1px",flexShrink:0}}
@@ -703,7 +722,8 @@ export default function BeadDesigner(){
                 )}
               </div>
               <div style={s.sec}>
-                <button style={{...s.btn,width:"100%",background:tool==="eraser"?"#e8e0d0":C.white}} onClick={()=>setTool("eraser")}>⬜ Eraser tool</button>
+                <button style={{...s.btn,width:"100%",background:tool==="eraser"?(darkMode?"#3a3020":C.accent):C.white,color:tool==="eraser"?(darkMode?"#f0ece0":"#fff"):C.text}} onClick={()=>setTool("eraser")}>⬜ Eraser tool</button>
+                <div style={{fontSize:9,color:C.textDim,marginTop:4,textAlign:"center"}}>Tip: Double-click any bead to erase it instantly</div>
               </div>
             </>}
 
@@ -711,13 +731,18 @@ export default function BeadDesigner(){
             {rightTab==="pattern"&&<>
               <div style={s.sec}>
                 <div style={s.secT}>Dimensions</div>
-                {[["Columns",cols,setCols],["Rows",rows,setRows]].map(([label,val,setter])=>(
+                {[["Columns",cols,setCols,4,128],["Rows",rows,setRows,4,128]].map(([label,val,setter,mn,mx])=>(
                   <div key={label} style={s.row}>
-                    <label style={{fontSize:10,color:"#666",width:50}}>{label}</label>
-                    <input type="range" min={4} max={64} value={val} onChange={e=>setter(Number(e.target.value))} style={{flex:1}}/>
-                    <span style={{fontSize:11,color:"#555",width:22}}>{val}</span>
+                    <label style={{fontSize:10,color:C.textMuted,width:50}}>{label}</label>
+                    <input type="range" min={mn} max={mx} value={val} onChange={e=>setter(Number(e.target.value))} style={{flex:1}}/>
+                    <input
+                      type="number" min={mn} max={mx} value={val}
+                      onChange={e=>{const v=Math.max(mn,Math.min(mx,Number(e.target.value)));setter(v);}}
+                      style={{...s.inp,width:46,textAlign:"center",padding:"2px 4px",flexShrink:0}}
+                    />
                   </div>
                 ))}
+                <div style={{fontSize:9,color:C.textDim,marginTop:2}}>Range: 4–128. Tip: large grids may slow rendering.</div>
               </div>
               <div style={s.sec}>
                 <div style={s.secT}>Stitch mode</div>
@@ -726,7 +751,7 @@ export default function BeadDesigner(){
                     <button key={m} style={{...s.btn,background:mode===m?C.accent:C.white,color:mode===m?C.white:"#444",flex:1}} onClick={()=>setMode(m)}>{m}</button>
                   ))}
                 </div>
-                <div style={{marginTop:7,padding:8,background:C.white,borderRadius:6,border:`1px solid #e0dbd0`,fontSize:9,color:"#666",lineHeight:1.6}}>{stitchDesc[mode]}</div>
+                <div style={{marginTop:7,padding:8,background:C.white,borderRadius:6,border:`1px solid ${C.border}`,fontSize:9,color:C.textMuted,lineHeight:1.6}}>{stitchDesc[mode]}</div>
               </div>
               <div style={s.sec}>
                 <div style={s.secT}>Symmetry</div>
@@ -758,18 +783,18 @@ export default function BeadDesigner(){
               {/* ── BRACELET ESTIMATE (real Delica dimensions) ── */}
               <div style={s.sec}>
                 <div style={s.secT}>Bracelet size estimate</div>
-                <div style={{background:C.white,border:`1px solid #e0dbd0`,borderRadius:6,padding:10,fontSize:10,color:"#555",lineHeight:2}}>
-                  <div style={{marginBottom:4,paddingBottom:4,borderBottom:"1px solid #f0ece4"}}>
-                    <span style={{fontSize:8,textTransform:"uppercase",letterSpacing:"0.06em",color:"#aaa",display:"block",marginBottom:2}}>Miyuki Delica 11/0</span>
+                <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:6,padding:10,fontSize:10,color:C.textMuted,lineHeight:2}}>
+                  <div style={{marginBottom:4,paddingBottom:4,borderBottom:`1px solid ${C.border}`}}>
+                    <span style={{fontSize:8,textTransform:"uppercase",letterSpacing:"0.06em",color:C.textDim,display:"block",marginBottom:2}}>Miyuki Delica 11/0</span>
                     <div>Width: <strong>{braceletSize.delicaW} mm</strong> ({(braceletSize.delicaW/10).toFixed(2)} cm)</div>
                     <div>Height: <strong>{braceletSize.delicaH} mm</strong> ({(braceletSize.delicaH/10).toFixed(2)} cm)</div>
                   </div>
                   <div>
-                    <span style={{fontSize:8,textTransform:"uppercase",letterSpacing:"0.06em",color:"#aaa",display:"block",marginBottom:2}}>Round 11/0 seed bead</span>
+                    <span style={{fontSize:8,textTransform:"uppercase",letterSpacing:"0.06em",color:C.textDim,display:"block",marginBottom:2}}>Round 11/0 seed bead</span>
                     <div>Width: <strong>{braceletSize.roundW} mm</strong></div>
                     <div>Height: <strong>{braceletSize.roundH} mm</strong></div>
                   </div>
-                  <div style={{marginTop:6,padding:"4px 6px",background:"#faf9f7",borderRadius:4,fontSize:8,color:"#aaa",lineHeight:1.5}}>
+                  <div style={{marginTop:6,padding:"4px 6px",background:darkMode?"#1e1e28":"#faf9f7",borderRadius:4,fontSize:8,color:C.textDim,lineHeight:1.5}}>
                     Delica specs: ⌀ 1.60 mm · h 1.27 mm · hole 0.80 mm<br/>
                     +0.10 mm thread gap per bead assumed
                   </div>
@@ -785,38 +810,38 @@ export default function BeadDesigner(){
             {rightTab==="report"&&<>
               <div style={s.sec}>
                 <div style={s.secT}>Summary</div>
-                <div style={{background:C.white,border:`1px solid #e0dbd0`,borderRadius:6,padding:10,marginBottom:7,textAlign:"center"}}>
-                  <div style={{fontSize:24,fontWeight:700,color:C.dark}}>{report.total}</div>
-                  <div style={{fontSize:9,color:"#999"}}>total beads placed</div>
+                <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:6,padding:10,marginBottom:7,textAlign:"center"}}>
+                  <div style={{fontSize:24,fontWeight:700,color:C.text}}>{report.total}</div>
+                  <div style={{fontSize:9,color:C.textMuted}}>total beads placed</div>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:5}}>
                   {[["colors used",report.byColor.length],["empty cells",cols*rows-report.total]].map(([l,v])=>(
-                    <div key={l} style={{background:C.white,border:`1px solid #e0dbd0`,borderRadius:6,padding:7,textAlign:"center"}}>
+                    <div key={l} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:6,padding:7,textAlign:"center"}}>
                       <div style={{fontSize:15,fontWeight:700,color:C.accent}}>{v}</div>
-                      <div style={{fontSize:9,color:"#999"}}>{l}</div>
+                      <div style={{fontSize:9,color:C.textMuted}}>{l}</div>
                     </div>
                   ))}
                 </div>
               </div>
               <div style={s.sec}>
                 <div style={s.secT}>Count by color</div>
-                {report.byColor.length===0&&<div style={{fontSize:10,color:"#bbb",fontStyle:"italic"}}>No beads placed yet.</div>}
+                {report.byColor.length===0&&<div style={{fontSize:10,color:C.textDim,fontStyle:"italic"}}>No beads placed yet.</div>}
                 {report.byColor.map(({color,count})=>(
                   <div key={color.id} style={s.rRow}>
                     <div style={{...s.swatch(color.hex,false),width:14,height:14,flexShrink:0}}/>
                     <div style={{flex:1}}>
-                      <div style={{fontSize:10,color:"#333"}}>{displayName(color)}</div>
-                      <div style={{fontSize:8,color:"#aaa"}}>{color.code}</div>
+                      <div style={{fontSize:10,color:C.text}}>{displayName(color)}</div>
+                      <div style={{fontSize:8,color:C.textDim}}>{color.code}</div>
                     </div>
-                    <div style={{fontSize:12,fontWeight:700,color:C.dark}}>{count}</div>
-                    <div style={{fontSize:8,color:"#bbb",width:26,textAlign:"right"}}>{((count/(report.total||1))*100).toFixed(0)}%</div>
+                    <div style={{fontSize:12,fontWeight:700,color:C.text}}>{count}</div>
+                    <div style={{fontSize:8,color:C.textDim,width:26,textAlign:"right"}}>{((count/(report.total||1))*100).toFixed(0)}%</div>
                   </div>
                 ))}
               </div>
               {report.byColor.length>0&&(
                 <div style={s.sec}>
                   <div style={s.secT}>Shopping list</div>
-                  <div style={{background:C.white,border:`1px solid #e0dbd0`,borderRadius:6,padding:8,fontSize:9,fontFamily:"monospace",lineHeight:1.9,color:"#333",maxHeight:160,overflowY:"auto"}}>
+                  <div style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:6,padding:8,fontSize:9,fontFamily:"monospace",lineHeight:1.9,color:C.text,maxHeight:160,overflowY:"auto"}}>
                     {report.byColor.map(({color,count})=><div key={color.id}>{color.code} — {displayName(color)} × {count}</div>)}
                   </div>
                   <button style={{...s.btn,width:"100%",marginTop:5}} onClick={()=>{
@@ -837,7 +862,7 @@ export default function BeadDesigner(){
         <span>Color: {activeColor.name}</span>
         <span>{cols}×{rows}</span><span>{mode}</span>
         <span>{Math.round(zoom*100)}%</span>
-        <span style={{marginLeft:"auto"}}>Alt+drag to pan · Scroll to zoom · Undo: {histIdx+1}/{history.length}</span>
+        <span style={{marginLeft:"auto"}}>Alt+drag to pan · Scroll to zoom · Double-click = erase · Undo: {histIdx+1}/{history.length}</span>
       </div>
 
       {/* ══ SAVE MODAL ══ */}
@@ -845,7 +870,7 @@ export default function BeadDesigner(){
         <div style={s.overlay} onClick={()=>setShowSaveModal(false)}>
           <div style={s.modal} onClick={e=>e.stopPropagation()}>
             <div style={s.modalT}>💾 Save project</div>
-            <label style={{fontSize:11,color:"#666",display:"block",marginBottom:4}}>Save slot name</label>
+            <label style={{fontSize:11,color:C.textMuted,display:"block",marginBottom:4}}>Save slot name</label>
             <input style={{...s.inp,marginBottom:10}} value={saveName} onChange={e=>setSaveName(e.target.value)} placeholder="My Bracelet…"/>
             {saveMsg&&<div style={{color:"#27ae60",fontSize:11,marginBottom:8}}>{saveMsg}</div>}
             <div style={{display:"flex",gap:8,marginBottom:14}}>
@@ -854,12 +879,12 @@ export default function BeadDesigner(){
             </div>
             {Object.keys(saves).length>0&&(
               <>
-                <div style={{fontSize:9,color:"#aaa",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:6}}>Existing saves</div>
+                <div style={{fontSize:9,color:C.textDim,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:6}}>Existing saves</div>
                 {Object.entries(saves).sort((a,b)=>b[1].savedAt-a[1].savedAt).map(([name,data])=>(
-                  <div key={name} style={{display:"flex",alignItems:"center",gap:6,padding:"5px 0",borderBottom:"1px solid #f0ece4"}}>
+                  <div key={name} style={{display:"flex",alignItems:"center",gap:6,padding:"5px 0",borderBottom:`1px solid ${C.border}`}}>
                     <div style={{flex:1}}>
-                      <div style={{fontSize:11,color:"#333"}}>{name}</div>
-                      <div style={{fontSize:9,color:"#bbb"}}>{data.cols}×{data.rows} · {data.mode} · {new Date(data.savedAt).toLocaleDateString()}</div>
+                      <div style={{fontSize:11,color:C.text}}>{name}</div>
+                      <div style={{fontSize:9,color:C.textDim}}>{data.cols}×{data.rows} · {data.mode} · {new Date(data.savedAt).toLocaleDateString()}</div>
                     </div>
                     <button style={{...s.btn,fontSize:9}} onClick={()=>setSaveName(name)}>↑ Select</button>
                   </div>
@@ -876,13 +901,13 @@ export default function BeadDesigner(){
           <div style={s.modal} onClick={e=>e.stopPropagation()}>
             <div style={s.modalT}>📂 Load project</div>
             {Object.keys(saves).length===0
-              ?<div style={{fontSize:11,color:"#aaa",fontStyle:"italic",marginBottom:12}}>No saved projects yet.</div>
+              ?<div style={{fontSize:11,color:C.textDim,fontStyle:"italic",marginBottom:12}}>No saved projects yet.</div>
               :Object.entries(saves).sort((a,b)=>b[1].savedAt-a[1].savedAt).map(([name,data])=>(
-                <div key={name} style={{borderBottom:"1px solid #f0ece4"}}>
+                <div key={name} style={{borderBottom:`1px solid ${C.border}`}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0"}}>
                     <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:12,fontWeight:700,color:C.dark,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{name}</div>
-                      <div style={{fontSize:9,color:"#aaa"}}>{data.cols}×{data.rows} · {data.mode} · {new Date(data.savedAt).toLocaleDateString()}</div>
+                      <div style={{fontSize:12,fontWeight:700,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{name}</div>
+                      <div style={{fontSize:9,color:C.textDim}}>{data.cols}×{data.rows} · {data.mode} · {new Date(data.savedAt).toLocaleDateString()}</div>
                     </div>
                     <button style={s.btnA} onClick={()=>loadProject(data)}>Load</button>
                     <button
@@ -893,7 +918,7 @@ export default function BeadDesigner(){
                     </button>
                   </div>
                   {confirmDeleteName===name&&(
-                    <div style={{display:"flex",alignItems:"center",gap:8,padding:"6px 10px",marginBottom:6,background:"#fff5f5",borderRadius:6,border:"1px solid #f5c0c0"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,padding:"6px 10px",marginBottom:6,background:darkMode?"#2a1a1a":"#fff5f5",borderRadius:6,border:"1px solid #f5c0c0"}}>
                       <span style={{flex:1,fontSize:10,color:"#c0392b"}}>Delete "{name}"? This cannot be undone.</span>
                       <button style={s.btnDanger} onClick={()=>{deleteProject(name);setConfirmDeleteName(null);}}>Confirm delete</button>
                       <button style={{...s.btn,fontSize:10}} onClick={()=>setConfirmDeleteName(null)}>Cancel</button>
@@ -918,19 +943,19 @@ export default function BeadDesigner(){
         <div style={s.overlay} onClick={()=>setShowImgModal(false)}>
           <div style={{...s.modal,width:380}} onClick={e=>e.stopPropagation()}>
             <div style={s.modalT}>📷 Extract colors from image</div>
-            <div style={{fontSize:10,color:"#777",marginBottom:10,lineHeight:1.5}}>
+            <div style={{fontSize:10,color:C.textMuted,marginBottom:10,lineHeight:1.5}}>
               Upload a reference photo, gradient swatch, or color palette image. The app will extract the most representative colors using median-cut quantisation and add them to your custom library.
             </div>
             <div
-              style={{border:`2px dashed ${imgDragging?C.accent:C.border}`,borderRadius:8,padding:18,textAlign:"center",cursor:"pointer",background:imgDragging?"rgba(196,149,106,0.07)":"#faf9f7",marginBottom:10,transition:"border-color 0.15s"}}
+              style={{border:`2px dashed ${imgDragging?C.accent:C.border}`,borderRadius:8,padding:18,textAlign:"center",cursor:"pointer",background:imgDragging?"rgba(196,149,106,0.07)":darkMode?"#1e1e28":"#faf9f7",marginBottom:10,transition:"border-color 0.15s"}}
               onDragOver={e=>{e.preventDefault();setImgDragging(true);}}
               onDragLeave={()=>setImgDragging(false)}
               onDrop={e=>{e.preventDefault();setImgDragging(false);processImageFile(e.dataTransfer.files[0]);}}
               onClick={()=>imgFileRef.current?.click()}
             >
               <div style={{fontSize:26,marginBottom:5}}>🖼</div>
-              <div style={{fontSize:11,color:"#888"}}>Drop image here or click to browse</div>
-              <div style={{fontSize:9,color:"#bbb",marginTop:2}}>PNG · JPG · GIF · WebP</div>
+              <div style={{fontSize:11,color:C.textMuted}}>Drop image here or click to browse</div>
+              <div style={{fontSize:9,color:C.textDim,marginTop:2}}>PNG · JPG · GIF · WebP</div>
               <input ref={imgFileRef} type="file" accept="image/*" style={{display:"none"}} onChange={e=>processImageFile(e.target.files[0])}/>
             </div>
             <div style={{...s.row,marginBottom:10}}>
@@ -939,7 +964,7 @@ export default function BeadDesigner(){
             </div>
             {imgPreviewColors.length>0&&(
               <div style={{marginBottom:14}}>
-                <div style={{fontSize:9,color:"#aaa",textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:6}}>Extracted colors ({imgPreviewColors.length})</div>
+                <div style={{fontSize:9,color:C.textDim,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:6}}>Extracted colors ({imgPreviewColors.length})</div>
                 <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
                   {imgPreviewColors.map((hex,i)=>(
                     <div key={i} title={hex} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
